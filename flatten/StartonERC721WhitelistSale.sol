@@ -473,90 +473,6 @@ abstract contract Context {
 }
 
 
-// File @openzeppelin/contracts/access/Ownable.sol@v4.7.1
-
-// OpenZeppelin Contracts (last updated v4.7.0) (access/Ownable.sol)
-
-pragma solidity ^0.8.0;
-
-/**
- * @dev Contract module which provides a basic access control mechanism, where
- * there is an account (an owner) that can be granted exclusive access to
- * specific functions.
- *
- * By default, the owner account will be the one that deploys the contract. This
- * can later be changed with {transferOwnership}.
- *
- * This module is used through inheritance. It will make available the modifier
- * `onlyOwner`, which can be applied to your functions to restrict their use to
- * the owner.
- */
-abstract contract Ownable is Context {
-    address private _owner;
-
-    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
-
-    /**
-     * @dev Initializes the contract setting the deployer as the initial owner.
-     */
-    constructor() {
-        _transferOwnership(_msgSender());
-    }
-
-    /**
-     * @dev Throws if called by any account other than the owner.
-     */
-    modifier onlyOwner() {
-        _checkOwner();
-        _;
-    }
-
-    /**
-     * @dev Returns the address of the current owner.
-     */
-    function owner() public view virtual returns (address) {
-        return _owner;
-    }
-
-    /**
-     * @dev Throws if the sender is not the owner.
-     */
-    function _checkOwner() internal view virtual {
-        require(owner() == _msgSender(), "Ownable: caller is not the owner");
-    }
-
-    /**
-     * @dev Leaves the contract without owner. It will not be possible to call
-     * `onlyOwner` functions anymore. Can only be called by the current owner.
-     *
-     * NOTE: Renouncing ownership will leave the contract without an owner,
-     * thereby removing any functionality that is only available to the owner.
-     */
-    function renounceOwnership() public virtual onlyOwner {
-        _transferOwnership(address(0));
-    }
-
-    /**
-     * @dev Transfers ownership of the contract to a new account (`newOwner`).
-     * Can only be called by the current owner.
-     */
-    function transferOwnership(address newOwner) public virtual onlyOwner {
-        require(newOwner != address(0), "Ownable: new owner is the zero address");
-        _transferOwnership(newOwner);
-    }
-
-    /**
-     * @dev Transfers ownership of the contract to a new account (`newOwner`).
-     * Internal function without access restriction.
-     */
-    function _transferOwnership(address newOwner) internal virtual {
-        address oldOwner = _owner;
-        _owner = newOwner;
-        emit OwnershipTransferred(oldOwner, newOwner);
-    }
-}
-
-
 // File @openzeppelin/contracts/utils/introspection/IERC165.sol@v4.7.1
 
 // OpenZeppelin Contracts v4.4.1 (utils/introspection/IERC165.sol)
@@ -2350,7 +2266,7 @@ library Counters {
 }
 
 
-// File contracts/Initializable.sol
+// File contracts/utils/Initializable.sol
 
 // Initializable contract: version 0.0.1
 // Creator: https://starton.io
@@ -2368,7 +2284,7 @@ contract Initializable {
 }
 
 
-// File contracts/EIP712Base.sol
+// File contracts/utils/EIP712Base.sol
 
 // EIP712Base contract: version 0.0.1
 // Creator: https://starton.io
@@ -2444,7 +2360,7 @@ contract EIP712Base is Initializable {
 }
 
 
-// File contracts/NativeMetaTransaction.sol
+// File contracts/utils/NativeMetaTransaction.sol
 
 // NativeMetaTransaction contract: version 0.0.1
 // Creator: https://starton.io
@@ -2552,7 +2468,7 @@ contract NativeMetaTransaction is EIP712Base {
 }
 
 
-// File contracts/StartonBlacklist.sol
+// File contracts/utils/StartonBlacklist.sol
 
 // StartonBlacklist contract: version 0.0.1
 // Creator: https://starton.io
@@ -2560,11 +2476,11 @@ contract NativeMetaTransaction is EIP712Base {
 pragma solidity 0.8.9;
 
 contract StartonBlacklist is AccessControl {
-    event Blacklisted(address indexed account, bool indexed isBlacklisted);
-
     bytes32 public constant BLACKLISTER_ROLE = keccak256("BLACKLISTER_ROLE");
 
     mapping(address => bool) private _blacklisted;
+
+    event Blacklisted(address indexed account, bool indexed isBlacklisted);
 
     modifier notBlacklisted(address checkAddress) {
         require(
@@ -2598,10 +2514,6 @@ contract StartonBlacklist is AccessControl {
         emit Blacklisted(addressToRemove, false);
     }
 
-    function isBlacklisted(address checkAddress) public view returns (bool) {
-        return _blacklisted[checkAddress];
-    }
-
     function addBatchToBlacklist(address[] memory multiAddrToBl)
         public
         onlyRole(BLACKLISTER_ROLE)
@@ -2627,10 +2539,14 @@ contract StartonBlacklist is AccessControl {
             emit Blacklisted(multiAddrToRm[i], false);
         }
     }
+
+    function isBlacklisted(address checkAddress) public view returns (bool) {
+        return _blacklisted[checkAddress];
+    }
 }
 
 
-// File contracts/ContextMixin.sol
+// File contracts/utils/ContextMixin.sol
 
 // ContextMixin contract: version 0.0.1
 // Creator: https://starton.io
@@ -2638,7 +2554,7 @@ contract StartonBlacklist is AccessControl {
 pragma solidity 0.8.9;
 
 abstract contract ContextMixin {
-    function msgSender() internal view returns (address payable sender) {
+    function _msgSender() internal view virtual returns (address sender) {
         if (msg.sender == address(this)) {
             bytes memory array = msg.data;
             uint256 index = msg.data.length;
@@ -2650,17 +2566,15 @@ abstract contract ContextMixin {
                 )
             }
         } else {
-            sender = payable(msg.sender);
+            sender = msg.sender;
         }
         return sender;
     }
 }
 
 
-// File contracts/StartonERC721Blacklist.sol
+// File contracts/StartonERC721MetaTransaction.sol
 
-// StartonERC721Blacklist contract: version 0.0.1
-// Creator: https://starton.io
 
 pragma solidity 0.8.9;
 
@@ -2672,16 +2586,15 @@ pragma solidity 0.8.9;
 
 
 
-/**
- * @dev This implements a ERC721 token that can be blacklisted, paused, locked and have a access management.
- * On top of that it supports meta transactions.
- */
-contract StartonERC721Blacklist is
+/// @title StartonERC721MetaTransaction
+/// @author Starton
+/// @notice This implements a ERC721 token that can be blacklisted, paused, locked, burned and have a access management
+contract StartonERC721MetaTransaction is
     ERC721Enumerable,
     ERC721URIStorage,
+    ERC721Burnable,
     Pausable,
     AccessControl,
-    ERC721Burnable,
     StartonBlacklist,
     ContextMixin,
     NativeMetaTransaction
@@ -2696,18 +2609,37 @@ contract StartonERC721Blacklist is
     Counters.Counter private _tokenIdCounter;
 
     string private _uri;
-    string private _contractUri;
-    bool private _isMintAllowed;
+    string private _contractURI;
 
-    event LockMinting(address indexed account);
+    bool private _isMintAllowed;
+    bool private _isMetatadataChangingAllowed;
+
+    /** @notice Event when the minting is locked */
+    event MintingLocked(address indexed account);
+
+    /** @notice Event when the metadata are locked */
+    event MetadataLocked(address indexed account);
+
+    /** @dev Modifier that reverts when the minting is locked */
+    modifier mintingNotLocked() {
+        require(_isMintAllowed, "Minting is locked");
+        _;
+    }
+
+    /** @dev Modifier that reverts when the metadatas are locked */
+    modifier metadataNotLocked() {
+        require(_isMintAllowed, "Metadats are locked");
+        _;
+    }
 
     constructor(
         string memory name,
         string memory symbol,
-        string memory baseUri,
-        string memory contractUri,
+        string memory baseURI,
+        string memory contractURI_,
         address ownerOrMultiSigContract
     ) ERC721(name, symbol) {
+        // Set all default roles for ownerOrMultiSigContract
         _setupRole(DEFAULT_ADMIN_ROLE, ownerOrMultiSigContract);
         _setupRole(PAUSER_ROLE, ownerOrMultiSigContract);
         _setupRole(MINTER_ROLE, ownerOrMultiSigContract);
@@ -2715,51 +2647,105 @@ contract StartonERC721Blacklist is
         _setupRole(LOCKER_ROLE, ownerOrMultiSigContract);
         _setupRole(BLACKLISTER_ROLE, ownerOrMultiSigContract);
 
-        _uri = baseUri;
-        _contractUri = contractUri;
+        _uri = baseURI;
+        _contractURI = contractURI_;
         _isMintAllowed = true;
+        _isMetatadataChangingAllowed = true;
+
+        // Intialize the EIP712 so we can perform metatransactions
         _initializeEIP712(name);
     }
 
-    function contractURI() public view returns (string memory) {
-        return _contractUri;
-    }
-
-    function setContractURI(string memory newBaseContractUri)
+    /**
+     * @notice Set the URI of the contract
+     * only accessible by the addresses that own the metadata role
+     * @param newContractURI The new URI of the contract
+     */
+    function setContractURI(string memory newContractURI)
         public
+        whenNotPaused
+        metadataNotLocked
         onlyRole(METADATA_ROLE)
     {
-        _contractUri = newBaseContractUri;
+        _contractURI = newContractURI;
     }
 
-    function setURI(string memory newUri) public onlyRole(METADATA_ROLE) {
-        _uri = newUri;
-    }
-
-    function safeMint(address to, string memory metadataURI)
+    /**
+     * @notice Set the base URI of the token
+     * only accessible by the addresses that own the metadata role
+     * @param newBaseURI The new base URI of the token
+     */
+    function setBaseURI(string memory newBaseURI)
         public
+        whenNotPaused
+        onlyRole(METADATA_ROLE)
+    {
+        _uri = newBaseURI;
+    }
+
+    /**
+     * @notice Mint a new token to the given address and set the token metadata while minting is not locked
+     * only accessible by the addresses that own the minter role
+     * @param to The address that will receive the token
+     * @param uri The URI of the token metadata
+     */
+    function safeMint(address to, string memory uri)
+        public
+        mintingNotLocked
         onlyRole(MINTER_ROLE)
     {
-        require(_isMintAllowed, "Minting is locked");
-
         _safeMint(to, _tokenIdCounter.current());
-        _setTokenURI(_tokenIdCounter.current(), metadataURI);
+        _setTokenURI(_tokenIdCounter.current(), uri);
         _tokenIdCounter.increment();
     }
 
+    /**
+     * @notice Pause the contract which stop any changes regarding the ERC721 and minting
+     * only accessible by the addresses that own the pauser role
+     */
     function pause() public onlyRole(PAUSER_ROLE) {
         _pause();
     }
 
+    /**
+     * @notice Unpause the contract which allow back any changes regarding the ERC721 and minting
+     * only accessible by the addresses that own the pauser role
+     */
     function unpause() public onlyRole(PAUSER_ROLE) {
         _unpause();
     }
 
-    function lockMint() public onlyRole(LOCKER_ROLE) {
-        emit LockMinting(_msgSender());
+    /**
+     * @notice Lock the mint and won't allow any minting anymore
+     * only accessible by the addresses that own the locker role
+     */
+    function lockMint() public whenNotPaused onlyRole(LOCKER_ROLE) {
         _isMintAllowed = false;
+        emit MintingLocked(_msgSender());
     }
 
+    /**
+     * @notice Lock the metadats and won't allow any changes anymore
+     * only accessible by the addresses that own the locker role
+     */
+    function lockMetadata() public whenNotPaused onlyRole(LOCKER_ROLE) {
+        _isMetatadataChangingAllowed = false;
+        emit MetadataLocked(_msgSender());
+    }
+
+    /**
+     * @notice Returns the metadata of the contract
+     * @return string : Contract URI of the token
+     */
+    function contractURI() public view returns (string memory) {
+        return _contractURI;
+    }
+
+    /**
+     * @notice Returns the metadata of token with the given token id
+     * @param tokenId The token id of the token
+     * @return string : Contract URI of the token
+     */
     function tokenURI(uint256 tokenId)
         public
         view
@@ -2769,17 +2755,25 @@ contract StartonERC721Blacklist is
         return super.tokenURI(tokenId);
     }
 
+    /**
+     * @dev Call the inherited contract supportsInterface function to know the interfaces as EIP165 says
+     * @return bool : True if the interface is supported
+     */
     function supportsInterface(bytes4 interfaceId)
         public
         view
-        override(ERC721Enumerable, AccessControl, ERC721)
+        override(ERC721, AccessControl, ERC721Enumerable)
         returns (bool)
     {
-        return
-            AccessControl.supportsInterface(interfaceId) ||
-            ERC721Enumerable.supportsInterface(interfaceId);
+        return super.supportsInterface(interfaceId);
     }
 
+    /**
+     * @dev Stop approval of token if the contract is paused or the sender is blacklisted
+     * @param owner The owner of the token
+     * @param operator The operator of the token
+     * @param approved Approve or not the approval of the token
+     */
     function _setApprovalForAll(
         address owner,
         address operator,
@@ -2788,6 +2782,12 @@ contract StartonERC721Blacklist is
         super._setApprovalForAll(owner, operator, approved);
     }
 
+    /**
+     * @dev Stop transfer if the contract is paused or the sender is blacklisted
+     * @param from The address that will send the token
+     * @param to The address that will receive the token
+     * @param tokenId The ID of the token to be transferred
+     */
     function _beforeTokenTransfer(
         address from,
         address to,
@@ -2801,6 +2801,10 @@ contract StartonERC721Blacklist is
         super._beforeTokenTransfer(from, to, tokenId);
     }
 
+    /**
+     * @dev Fix the inheritence problem for the _burn between ERC721 and erc721URIStorage
+     * @param tokenId Id of the token that will be burnt
+     */
     function _burn(uint256 tokenId)
         internal
         override(ERC721, ERC721URIStorage)
@@ -2808,18 +2812,26 @@ contract StartonERC721Blacklist is
         super._burn(tokenId);
     }
 
+    /**
+     * @notice Returns the first part of the uri being used for the token metadata
+     * @return string : Base URI of the token
+     */
     function _baseURI() internal view override returns (string memory) {
         return _uri;
     }
 
+    /**
+     * @dev Specify the _msgSender in case the forwarder calls a function to the real sender
+     * @return address : The sender of the message
+     */
     function _msgSender()
         internal
         view
         virtual
-        override(Context)
-        returns (address sender)
+        override(Context, ContextMixin)
+        returns (address)
     {
-        return ContextMixin.msgSender();
+        return ContextMixin._msgSender();
     }
 }
 
@@ -2834,99 +2846,97 @@ pragma solidity 0.8.9;
 
 
 
-contract StartonERC721WhitelistSale is Ownable {
+contract StartonERC721WhitelistSale is Context {
     using SafeMath for uint256;
 
+    address private immutable _feeReceiver;
+
     bytes32 private _merkleRoot;
-    StartonERC721Blacklist public token;
+
+    StartonERC721MetaTransaction public token;
+
     uint256 public price;
     uint256 public startTime;
     uint256 public endTime;
-    uint256 public maxTokens;
-    address payable private _feeReceiver;
-    uint256 public maxSupply;
+    uint256 public maxTokensPerAddress;
+    uint256 public leftSupply;
 
     mapping(address => uint256) public tokensClaimed;
 
     constructor(
-        address _token,
-        bytes32 _root,
-        uint256 _price,
-        uint256 _startTime,
-        uint256 _endTime,
-        uint256 _maxTokens,
-        uint256 _maxSupply,
-        address payable _receiver
+        address tokenAddress,
+        bytes32 merkleRoot_,
+        uint256 price_,
+        uint256 startTime_,
+        uint256 endTime_,
+        uint256 maxTokensPerAddress_,
+        uint256 maxSupply,
+        address feeReceiver
     ) {
-        token = StartonERC721Blacklist(_token);
-        _merkleRoot = _root;
-        price = _price;
-        startTime = _startTime;
-        endTime = _endTime;
-        maxTokens = _maxTokens;
-        maxSupply = _maxSupply;
-        _feeReceiver = _receiver;
+        require(feeReceiver != address(0), "Fee receiver address is not valid");
+        _feeReceiver = feeReceiver;
+
+        token = StartonERC721MetaTransaction(tokenAddress);
+        _merkleRoot = merkleRoot_;
+        price = price_;
+        startTime = startTime_;
+        endTime = endTime_;
+        maxTokensPerAddress = maxTokensPerAddress_;
+        leftSupply = maxSupply;
     }
 
-    function mint(
-        address _receiver,
-        string memory _metadataURI,
-        bytes32[] calldata _merkleProof
+    function safeMint(
+        address to,
+        string memory tokenURI,
+        bytes32[] calldata merkleProof
     ) public payable {
-        bytes32 leaf = keccak256(abi.encodePacked(_receiver));
+        bytes32 leaf = keccak256(abi.encodePacked(_msgSender()));
         require(
-            MerkleProof.verify(_merkleProof, _merkleRoot, leaf),
+            MerkleProof.verify(merkleProof, _merkleRoot, leaf),
             "Invalid proof"
         );
-        require(tokensClaimed[_receiver] < maxTokens, "Max tokens reached");
+
         require(msg.value >= price, "Insufficient funds");
         require(startTime <= block.timestamp, "Minting not started");
         require(endTime >= block.timestamp, "Minting finished");
-        require(token.totalSupply() < maxSupply, "Max supply reached");
 
-        token.safeMint(_receiver, _metadataURI);
+        _mint(to, tokenURI);
     }
 
-    function batchMint(
-        address _receiver,
-        uint256 _amount,
-        string[] memory _metadataURI,
-        bytes32[] calldata _merkleProof
+    function safeBatchMint(
+        address to,
+        uint256 amount,
+        string[] memory tokenURI,
+        bytes32[] calldata merkleProof
     ) public payable {
-        bytes32 leaf = keccak256(abi.encodePacked(_receiver));
+        bytes32 leaf = keccak256(abi.encodePacked(_msgSender()));
         require(
-            MerkleProof.verify(_merkleProof, _merkleRoot, leaf),
+            MerkleProof.verify(merkleProof, _merkleRoot, leaf),
             "Invalid proof"
         );
-        require(tokensClaimed[_receiver] < maxTokens, "Max tokens reached");
-        require(msg.value >= price.mul(_amount), "Insufficient funds");
+
+        require(msg.value >= price.mul(amount), "Insufficient funds");
         require(startTime <= block.timestamp, "Minting not started");
         require(endTime >= block.timestamp, "Minting finished");
 
-        for (uint256 i = 0; i < _amount; ++i) {
-            require(token.totalSupply() < maxSupply, "Max supply reached");
-            token.safeMint(_receiver, _metadataURI[i]);
+        for (uint256 i = 0; i < amount; ++i) {
+            _mint(to, tokenURI[i]);
         }
     }
 
-    function withdraw() public onlyOwner {
-        _feeReceiver.transfer(address(this).balance);
+    function withdraw() public {
+        payable(_feeReceiver).transfer(address(this).balance);
     }
 
-    function adminMint(address _receiver, string memory _metaDataURI)
-        public
-        onlyOwner
-    {
-        token.safeMint(_receiver, _metaDataURI);
-    }
+    function _mint(address to, string memory tokenURI) internal {
+        require(
+            tokensClaimed[_msgSender()] < maxTokensPerAddress,
+            "Max tokens reached"
+        );
+        require(leftSupply != 0, "Max supply reached");
 
-    function adminBatchMint(
-        address _receiver,
-        uint256 _amount,
-        string[] memory _metadataURI
-    ) public onlyOwner {
-        for (uint256 i = 0; i < _amount; ++i) {
-            token.safeMint(_receiver, _metadataURI[i]);
-        }
+        token.safeMint(to, tokenURI);
+        leftSupply.sub(1);
+        tokensClaimed[_msgSender()].add(1);
     }
 }
