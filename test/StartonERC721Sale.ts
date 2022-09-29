@@ -1,16 +1,17 @@
 import { SignerWithAddress } from "@nomiclabs/hardhat-ethers/signers";
-import { ContractFactory } from "@ethersproject/contracts";
 import { ethers } from "hardhat";
 import { expect } from "chai";
 import { BigNumber } from "ethers";
 
 import {
   StartonERC721MetaTransaction,
+  StartonERC721MetaTransaction__factory, // eslint-disable-line camelcase
   StartonERC721Sale,
+  StartonERC721Sale__factory, // eslint-disable-line camelcase
 } from "../typechain-types";
 
-let ERC721: ContractFactory;
-let ERC721Sale: ContractFactory;
+let ERC721: StartonERC721MetaTransaction__factory; // eslint-disable-line camelcase
+let ERC721Sale: StartonERC721Sale__factory; // eslint-disable-line camelcase
 
 describe("StartonERC721Sale", function () {
   let instanceERC721: StartonERC721MetaTransaction;
@@ -22,11 +23,11 @@ describe("StartonERC721Sale", function () {
   let now: Date;
 
   before(async () => {
-    ERC721 = await ethers.getContractFactory("StartonERC721MetaTransaction");
-    ERC721Sale = await ethers.getContractFactory("StartonERC721Sale");
-
     // Get the Signers here
     [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
+
+    ERC721 = new StartonERC721MetaTransaction__factory(owner);
+    ERC721Sale = new StartonERC721Sale__factory(owner);
   });
 
   beforeEach(async function () {
@@ -273,14 +274,9 @@ describe("StartonERC721Sale", function () {
     it("shouldn't batch mint more than total supply", async function () {
       await ethers.provider.send("evm_setNextBlockTimestamp", [now.valueOf()]);
 
-      instanceSale.mintBatch(
-        addr1.address,
-        3,
-        ["wow", "ijbib", "iubibubiu"],
-        {
-          value: ethers.utils.parseEther("0.1"),
-        }
-      );
+      instanceSale.mintBatch(addr1.address, 3, ["wow", "ijbib", "iubibubiu"], {
+        value: ethers.utils.parseEther("0.1"),
+      });
       instanceSale
         .connect(addr1)
         .mintBatch(addr1.address, 3, ["wow", "ijbib", "iubibubiu"], {
@@ -295,11 +291,9 @@ describe("StartonERC721Sale", function () {
         value: ethers.utils.parseEther("0.1"),
       });
       await expect(
-        instanceSale
-          .connect(addrs[3])
-          .mintBatch(addr1.address, 1, ["wow"], {
-            value: ethers.utils.parseEther("0.1"),
-          })
+        instanceSale.connect(addrs[3]).mintBatch(addr1.address, 1, ["wow"], {
+          value: ethers.utils.parseEther("0.1"),
+        })
       ).to.be.revertedWith("Max supply reached");
     });
 
