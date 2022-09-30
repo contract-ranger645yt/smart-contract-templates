@@ -2,6 +2,8 @@ import { SignerWithAddress } from "@nomiclabs/hardhat-ethers/signers";
 import { ethers } from "hardhat";
 import { expect } from "chai";
 import { BigNumber } from "ethers";
+import { keccak256 } from "ethers/lib/utils";
+import { MerkleTree } from "merkletreejs";
 
 import {
   StartonERC721MetaTransaction,
@@ -9,12 +11,9 @@ import {
   StartonERC721WhitelistSale,
   StartonERC721WhitelistSale__factory, // eslint-disable-line camelcase
 } from "../typechain-types";
-import { keccak256 } from "ethers/lib/utils";
-import { MerkleTree } from "merkletreejs";
 
 let ERC721: StartonERC721MetaTransaction__factory; // eslint-disable-line camelcase
 let ERC721Sale: StartonERC721WhitelistSale__factory; // eslint-disable-line camelcase
-let merkleTree: MerkleTree;
 
 describe("StartonERC721WhitelistSale", () => {
   let instanceERC721: StartonERC721MetaTransaction;
@@ -24,6 +23,7 @@ describe("StartonERC721WhitelistSale", () => {
   let addr2: SignerWithAddress;
   let addrs: SignerWithAddress[];
   let now: Date;
+  let merkleTree: MerkleTree;
 
   before(async () => {
     // Get the Signers here
@@ -56,6 +56,7 @@ describe("StartonERC721WhitelistSale", () => {
     const leaves = addresses.map((addr) => keccak256(addr));
     merkleTree = new MerkleTree(leaves, keccak256, { sortPairs: true });
     const rootHash = merkleTree.getRoot();
+
     now = new Date();
     instanceSale = (await ERC721Sale.deploy(
       instanceERC721.address,
@@ -375,6 +376,34 @@ describe("StartonERC721WhitelistSale", () => {
             value: ethers.utils.parseEther("0.1"),
           })
       ).to.be.revertedWith("Max supply reached");
+    });
+
+    it("Shouldn't mint with a wrong proof", async () => {
+      await ethers.provider.send("evm_setNextBlockTimestamp", [now.valueOf()]);
+
+      const proof = merkleTree.getHexProof(keccak256(addrs[4].address));
+
+      await expect(
+        instanceSale
+          .connect(addrs[4])
+          .mintBatch(addr1.address, 3, ["wow", "ijbib", "iubibubiu"], proof, {
+            value: ethers.utils.parseEther("0.1"),
+          })
+      ).to.be.revertedWith("Invalid proof");
+    });
+
+    it("Shouldn't mint with a correct proof but not right sender", async () => {
+      await ethers.provider.send("evm_setNextBlockTimestamp", [now.valueOf()]);
+
+      const proof = merkleTree.getHexProof(keccak256(owner.address));
+
+      await expect(
+        instanceSale
+          .connect(addrs[4])
+          .mintBatch(addr1.address, 3, ["wow", "ijbib", "iubibubiu"], proof, {
+            value: ethers.utils.parseEther("0.1"),
+          })
+      ).to.be.revertedWith("Invalid proof");
     });
 
     it("Should batch mint with a correct time and correct value", async () => {
