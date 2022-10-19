@@ -1815,8 +1815,10 @@ contract StartonBlacklist is AccessControl {
 
     mapping(address => bool) private _blacklisted;
 
+    /** @notice Event when a new address is blacklisted */
     event Blacklisted(address indexed account, bool indexed isBlacklisted);
 
+    /** @dev Modifier that reverts when the address is blacklisted */
     modifier notBlacklisted(address checkAddress) {
         require(
             !_blacklisted[checkAddress],
@@ -1825,6 +1827,11 @@ contract StartonBlacklist is AccessControl {
         _;
     }
 
+    /**
+     * @notice Blacklist a address
+     * @param addressToBlacklist The address to blacklist
+     * @custom:requires METADATA_ROLE
+     */
     function addToBlacklist(address addressToBlacklist)
         public
         onlyRole(BLACKLISTER_ROLE)
@@ -1837,6 +1844,11 @@ contract StartonBlacklist is AccessControl {
         emit Blacklisted(addressToBlacklist, true);
     }
 
+    /**
+     * @notice Remove an address from the blacklist
+     * @param addressToRemove The address to remove from the blacklist
+     * @custom:requires METADATA_ROLE
+     */
     function removeFromBlacklist(address addressToRemove)
         public
         onlyRole(BLACKLISTER_ROLE)
@@ -1849,6 +1861,11 @@ contract StartonBlacklist is AccessControl {
         emit Blacklisted(addressToRemove, false);
     }
 
+    /**
+     * @notice Blacklist a list of addresses
+     * @param multiAddrToBl The addresses to blacklist
+     * @custom:requires METADATA_ROLE
+     */
     function addBatchToBlacklist(address[] memory multiAddrToBl)
         public
         onlyRole(BLACKLISTER_ROLE)
@@ -1862,6 +1879,11 @@ contract StartonBlacklist is AccessControl {
         }
     }
 
+    /**
+     * @notice Remove a list of addresses from the blacklist
+     * @param multiAddrToRm The addresses to remove from the blacklist
+     * @custom:requires METADATA_ROLE
+     */
     function removeBatchFromBlacklist(address[] memory multiAddrToRm)
         public
         onlyRole(BLACKLISTER_ROLE)
@@ -1875,6 +1897,11 @@ contract StartonBlacklist is AccessControl {
         }
     }
 
+    /**
+     * @notice Check if an address is blacklisted
+     * @param checkAddress The address to check
+     * @return True if the address is blacklisted, false otherwise
+     */
     function isBlacklisted(address checkAddress) public view returns (bool) {
         return _blacklisted[checkAddress];
     }
@@ -1920,7 +1947,7 @@ pragma solidity 0.8.9;
 
 /// @title StartonERC1155MetaTransaction
 /// @author Starton
-/// @notice This implements a ERC1155 token that can be blacklisted, paused, locked, burned and have a access management
+/// @notice ERC1155 token that can be blacklisted, paused, locked, burned, have a access management and handle meta transactions
 contract StartonERC1155MetaTransaction is
     ERC1155Burnable,
     AccessControl,
@@ -1980,70 +2007,6 @@ contract StartonERC1155MetaTransaction is
 
         // Intialize the EIP712 so we can perform metatransactions
         _initializeEIP712(definitiveName);
-    }
-
-    /**
-     * @notice Set the URI if the token if the metadata are not locked and the contract is not paused
-     * @param newTokenURI The new URI of the token
-     * For ERC1155 there isn't any base uri so it's the whole uri with {id} in it
-     * example: ipfs://QmW77ZQQ7Jm9q8WuLbH8YZg2K7T9Qnjbzm7jYVQQrJY5Y/{id}
-     * @custom:requires METADATA_ROLE
-     */
-    function setTokenURI(string memory newTokenURI)
-        public
-        whenNotPaused
-        metadataNotLocked
-        onlyRole(METADATA_ROLE)
-    {
-        _setURI(newTokenURI);
-    }
-
-    /**
-     * @notice Set the URI of the contract if the metadata are not locked and the contract is not paused
-     * @param newContractURI The new URI of the contract
-     * @custom:requires METADATA_ROLE
-     */
-    function setContractURI(string memory newContractURI)
-        public
-        whenNotPaused
-        metadataNotLocked
-        onlyRole(METADATA_ROLE)
-    {
-        _contractURI = newContractURI;
-    }
-
-    /**
-     * @notice Pause the contract which stop any changes regarding the ERC721 and minting
-     * @custom:requires PAUSER_ROLE
-     */
-    function pause() public onlyRole(PAUSER_ROLE) {
-        _pause();
-    }
-
-    /**
-     * @notice Unpause the contract which allow back any changes regarding the ERC721 and minting
-     * @custom:requires PAUSER_ROLE
-     */
-    function unpause() public onlyRole(PAUSER_ROLE) {
-        _unpause();
-    }
-
-    /**
-     * @notice Lock the mint and won't allow any minting anymore if the contract is not paused
-     * @custom:requires LOCKER_ROLE
-     */
-    function lockMint() public whenNotPaused onlyRole(LOCKER_ROLE) {
-        _isMintAllowed = false;
-        emit MintingLocked(_msgSender());
-    }
-
-    /**
-     * @notice Lock the metadats and won't allow any changes anymore if the contract is not paused
-     * @custom:requires LOCKER_ROLE
-     */
-    function lockMetadata() public whenNotPaused onlyRole(LOCKER_ROLE) {
-        _isMetatadataChangingAllowed = false;
-        emit MetadataLocked(_msgSender());
     }
 
     /**
@@ -2108,6 +2071,70 @@ contract StartonERC1155MetaTransaction is
         uint256[] memory amounts
     ) public whenNotPaused mintingNotLocked onlyRole(MINTER_ROLE) {
         _mintBatch(to, ids, amounts, "");
+    }
+
+    /**
+     * @notice Set the URI if the token if the metadata are not locked and the contract is not paused
+     * @param newTokenURI The new URI of the token
+     * For ERC1155 there isn't any base uri so it's the whole uri with {id} in it
+     * example: ipfs://QmW77ZQQ7Jm9q8WuLbH8YZg2K7T9Qnjbzm7jYVQQrJY5Y/{id}
+     * @custom:requires METADATA_ROLE
+     */
+    function setTokenURI(string memory newTokenURI)
+        public
+        whenNotPaused
+        metadataNotLocked
+        onlyRole(METADATA_ROLE)
+    {
+        _setURI(newTokenURI);
+    }
+
+    /**
+     * @notice Set the URI of the contract if the metadata are not locked and the contract is not paused
+     * @param newContractURI The new URI of the contract
+     * @custom:requires METADATA_ROLE
+     */
+    function setContractURI(string memory newContractURI)
+        public
+        whenNotPaused
+        metadataNotLocked
+        onlyRole(METADATA_ROLE)
+    {
+        _contractURI = newContractURI;
+    }
+
+    /**
+     * @notice Pause the contract which stop any changes regarding the ERC721 and minting
+     * @custom:requires PAUSER_ROLE
+     */
+    function pause() public onlyRole(PAUSER_ROLE) {
+        _pause();
+    }
+
+    /**
+     * @notice Unpause the contract which allow back any changes regarding the ERC721 and minting
+     * @custom:requires PAUSER_ROLE
+     */
+    function unpause() public onlyRole(PAUSER_ROLE) {
+        _unpause();
+    }
+
+    /**
+     * @notice Lock the mint and won't allow any minting anymore if the contract is not paused
+     * @custom:requires LOCKER_ROLE
+     */
+    function lockMint() public whenNotPaused onlyRole(LOCKER_ROLE) {
+        _isMintAllowed = false;
+        emit MintingLocked(_msgSender());
+    }
+
+    /**
+     * @notice Lock the metadats and won't allow any changes anymore if the contract is not paused
+     * @custom:requires LOCKER_ROLE
+     */
+    function lockMetadata() public whenNotPaused onlyRole(LOCKER_ROLE) {
+        _isMetatadataChangingAllowed = false;
+        emit MetadataLocked(_msgSender());
     }
 
     /**
